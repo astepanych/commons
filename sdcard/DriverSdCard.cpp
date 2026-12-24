@@ -70,13 +70,19 @@ static void initSpi()
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource15, GPIO_AF_SPI2);		  
 
 #else
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_2 | GPIO_Pin_3;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_2 ;
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
-	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
+	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_UP;
   
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF;
 	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
+	
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_3;
+	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
+	GPIO_Init(GPIOC, &GPIO_InitStructure);
+	
+	
 	GPIO_PinAFConfig(GPIOC, GPIO_PinSource2, GPIO_AF_SPI2);
 	GPIO_PinAFConfig(GPIOC, GPIO_PinSource3, GPIO_AF_SPI2);
 #endif //  SPI2_ALTERNATIVE
@@ -159,31 +165,34 @@ void initDriverSdCard()
 
 	MX_FATFS_Init();
 	FRESULT res = f_mount(&USERFatFS, USERPath, 0);
+	for (int j = 0; j < 10; j++)
+	{
+		
 	
-	/*f_open(&USERFile, "v1ideo2o.txt", FA_CREATE_NEW);
-	f_close(&USERFile);*/
-	if (f_open(&USERFile, "v1ide2o51.txt", FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) {
-		f_close(&USERFile);
-		return;
-	}
+		/*f_open(&USERFile, "v1ideo2o.txt", FA_CREATE_NEW);
+		f_close(&USERFile);*/
+		if (f_open(&USERFile, "testFile.txt", FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) {
+			f_close(&USERFile);
+			return;
+		}
 
-	char arr[32];
+		char arr[32];
 	
-	UINT writetedBytes = 0;
-	f_lseek(&USERFile, f_size(&USERFile));
-	for (int i = 0; i < 100; i++) {
-		int len = sprintf(arr, " %d value 0x%08x\n", i,i*i);
-		f_write(&USERFile, arr, len, &writetedBytes);
+		UINT writetedBytes = 0;
+		f_lseek(&USERFile, f_size(&USERFile));
+		for (int i = 0; i < 100; i++) {
+			int len = sprintf(arr, " %d value 0x%08x\n", i, i*i);
+			f_write(&USERFile, arr, len, &writetedBytes);
+		}
+		//f_sync(&USERFile);
+		f_close(&USERFile);
 	}
-	//f_sync(&USERFile);
-	f_close(&USERFile);
-	
 	uint8_t csd[32];
 	memset(csd, 0, 32);
-	USER_Driver.disk_ioctl(0, MMC_GET_CSD, (void*)csd);
+	/*USER_Driver.disk_ioctl(0, MMC_GET_CSD, (void*)csd);
 	uint32_t c_size1 = ((csd[7] & 0x3F) << 16) | ((uint32_t)csd[8] << 8) | csd[9];
 	uint64_t capacity_bytes = (c_size1 + 1) * 512; // 512 * 1024 = 524288
-	USER_Driver.disk_ioctl(0, MMC_GET_CID, (void*)csd);
+	USER_Driver.disk_ioctl(0, MMC_GET_CID, (void*)csd);*/
 
 }
 

@@ -117,7 +117,8 @@ typedef enum {
 //(обработка флагов внутри)
 static void SPI_DMA_TransmitReceive(SPI_TransferType type, const BYTE* buff, uint16_t buff_size)
 {
-	static uint8_t tmp = 0xFF; //важно указать для переменной static
+	static uint8_t dummy_tx = 0xFF;
+	static uint8_t dummy_rx;
 	uint8_t shift[8] = {0, 6, 16, 22, 0, 6, 16, 22}; //битовое смещение во флаговых регистрах IFCR (L и H) и ISR(L и H)
 	//определяем адреса регистров IFCR и ISR контроллеров DMA (у STM32F4 два контроллера DMA: DMA1 и DMA2)
 	volatile uint32_t *ifcr_rx = (SD_DMA_STREAM_RX > 3) ? &(SD_DMA_CNTR_RX->HIFCR) : &(SD_DMA_CNTR_RX->LIFCR);
@@ -164,7 +165,7 @@ static void SPI_DMA_TransmitReceive(SPI_TransferType type, const BYTE* buff, uin
 		dma_RX->CR &= ~DMA_SxCR_PINC; //инкремент адреса периферии приемника отключен
 		dma_RX->CR |= DMA_SxCR_MINC;  //инкремент адреса памяти приемника включен
 		dma_TX->CR &= ~(DMA_SxCR_PINC | DMA_SxCR_MINC); //инкремент адресов периферии и памяти источника отключен
-		dma_TX->M0AR = (uint32_t)&tmp; //адрес в памяти с данными для исходящего потока
+		dma_TX->M0AR = (uint32_t)&dummy_tx; //адрес в памяти с данными для исходящего потока
 		dma_RX->M0AR = (uint32_t)buff; //адрес в памяти для данных входящего потока
 	}
 	else if (type == SPI_Transfer_Transmit) //передача
@@ -173,7 +174,7 @@ static void SPI_DMA_TransmitReceive(SPI_TransferType type, const BYTE* buff, uin
 		dma_TX->CR &= ~DMA_SxCR_PINC; //инкремент адреса периферии источника отключен
 		dma_TX->CR |= DMA_SxCR_MINC;  //инкремент адреса памяти источника включен
 		dma_TX->M0AR = (uint32_t)buff; //адрес в памяти с данными для исходящего потока
-		dma_RX->M0AR = (uint32_t)&tmp; //адрес в памяти для данных входящего потока
+		dma_RX->M0AR = (uint32_t)&dummy_rx; //адрес в памяти для данных входящего потока
 	}
 	dma_RX->PAR = dma_TX->PAR = (uint32_t)(&SPI_SD->DR); //приемник/источник периферия - адрес регистра DR spi
 	dma_RX->NDTR = dma_TX->NDTR = (uint32_t)buff_size; //размер принимаемых/передаваемых данных
@@ -215,9 +216,12 @@ static BYTE CardType;	 // Card type flags
 static BYTE wait_ready(void)
 {
 	BYTE res;
+	uint32_t t = DWT->CYCCNT + 100000000UL; // ~0.5 с при 168 МГц
 	rcvr_spi();
+	
 	do {
 		res = rcvr_spi();
+		if (DWT->CYCCNT > t) return 0x00;
 	} while (res != 0xFF); // check timeout
 	return res;
 }
@@ -264,12 +268,12 @@ static BYTE send_cmd(BYTE cmd, DWORD arg)
 DSTATUS USER_SPI_initialize(BYTE drv)
 {
 	BYTE n, cmd, ty = 0, ocr[4];
-	DESELECT();
+	
 	set_sd_interface_speed(SD_INI_SPEED); //медленное spi
-	SELECT();
+	DESELECT();
 
 	for(n=10; n; n--) rcvr_spi();	// 80 dummy clocks
-
+	SELECT();
 	if(0x01 == send_cmd(CMD0, 0))
 	{
 		// Enter Idle state
